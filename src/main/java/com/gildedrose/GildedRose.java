@@ -1,94 +1,94 @@
 package com.gildedrose;
 
-import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
-
 class GildedRose {
-    public static final int MAX_QUALITY = 50;
-    public static final int MIN_QUALITY = 0;
-    public static final String AGED_BRIE = "Aged Brie";
-    public static final String BACKSTAGE_PASSES = "Backstage passes to a TAFKAL80ETC concert";
-    public static final String SULFURAS = "Sulfuras, Hand of Ragnaros";
-    public static final String CONJURED = "Conjured";
+    private static final int MAX_QUALITY = 50;
+    private static final int MIN_QUALITY = 0;
+    private static final int MIN_SELL_IN = 0;
+    private static final int BACKSTAGE_PASS_DOUBLE_INCREASE_DAYS = 11;
+    private static final int BACKSTAGE_PASS_TRIPLE_INCREASE_DAYS = 6;
+    private static final String AGED_BRIE = "Aged Brie";
+    private static final String BACKSTAGE_PASSES = "Backstage passes to a TAFKAL80ETC concert";
+    private static final String SULFURAS = "Sulfuras, Hand of Ragnaros";
+
     Item[] items;
-    public static Map<Item, Item> cache = new HashMap<>();
 
     public GildedRose(Item[] items) {
         this.items = items;
     }
 
     public void process() {
-        for (int i = 0; i < items.length; i++) {
-            if (isRegularItem(items[i])) {
-                if (items[i].quality > MIN_QUALITY && !SULFURAS.equals(items[i].name)) {
-                    items[i].quality = items[i].quality - 1;
-                }
-            } else {
-                if (items[i].quality < MAX_QUALITY) {
-                    items[i].quality = items[i].quality + 1;
-                    // Special handling for Backstage passes here...
-                    if (items[i].name.equals("Backstage passes to a TAFKAL80ETC concert")) {
-                        // if Backstage then increase when there are 10 days or less
-                        if (items[i].sellIn < 11) {
-                            items[i].quality = items[i].quality + 1;
-                        }
-                        // Tickets increase even more when there are 5 days or less
-                        if (items[i].sellIn < 6) {
-                            items[i].quality = items[i].quality + 1;
-                        }
-                    }
-                }
-            }
-            // Decrease SellIn for Sulfuras
-            if (!items[i].name.equals("Sulfuras, Hand of Ragnaros")) {
-                items[i].sellIn = items[i].sellIn - 1;
-            }
-            // Check for expired items
-            if (items[i].sellIn < 0) {
-                if (!items[i].name.equals("Aged Brie")) {
-                    if (!items[i].name.equals("Backstage passes to a TAFKAL80ETC concert")) {
-                        // As long as the quality is greater than zero,
-                        if (items[i].quality > 0) {
-                            if (!items[i].name.equals("Sulfuras, Hand of Ragnaros")) {
-                                // Once the sell by date has passed, Quality degrades twice as fast
-                                items[i].quality = items[i].quality - 1;
-                            }
-                        }
-                    } else {
-                        // Expired Backstage passes are worthless
-                        items[i].quality = items[i].quality - items[i].quality;
-                    }
-                } else {
-                    // Handle items that increase in quality but not more than 50!
-                    if (items[i].quality < 50) {
-                        items[i].quality = items[i].quality + 1;
-                    }
-                }
-            }
-            // what item is being processed
-            System.out.println("Processed: " + items[i].name + " @ " + new Date());
-            if (i == 0) {
-                i += 0;
-            }
-            //yes, it's a legacy item then what is its score?
-            Item w;
-            Item v = items[i];
-            cache.put(items[i], v);
-            w = cache.get(v);
-            if (cache.containsValue(v) == cache.containsValue(w)) {
-                if (i == 0) {
-                    i += 0;
-                }
-            } else if (cache.containsValue(v) != cache.containsValue(w)) {
-                System.out.println("Invalid item detected");
+        for (Item item : items) {
+            updateQuality(item);
+            updateSellIn(item);
+            updateQualityAfterSellByDate(item);
+        }
+    }
+
+    private void updateQuality(Item item) {
+        if (isRegularItem(item)) {
+            decreaseQualityForRegularItem(item);
+        } else {
+            increaseQualityForSpecialItem(item);
+        }
+    }
+
+    private void decreaseQualityForRegularItem(Item item) {
+        if (item.quality > MIN_QUALITY && !SULFURAS.equals(item.name)) {
+            item.quality--;
+        }
+    }
+
+    private void increaseQualityForSpecialItem(Item item) {
+        if (isItemQualityBelowMax(item)) {
+            item.quality++;
+
+            if (BACKSTAGE_PASSES.equals(item.name)) {
+                applyBackstagePassRules(item);
             }
         }
     }
 
+    private void applyBackstagePassRules(Item item) {
+        if (item.quality >= MAX_QUALITY) {
+            return;
+        }
+        if (item.sellIn < BACKSTAGE_PASS_DOUBLE_INCREASE_DAYS) {
+            item.quality++;
+        }
+        if (item.sellIn < BACKSTAGE_PASS_TRIPLE_INCREASE_DAYS && item.quality < MAX_QUALITY) {
+            item.quality++;
+        }
+    }
+
+    private void updateSellIn(Item item) {
+        if (!SULFURAS.equals(item.name)) {
+            item.sellIn--;
+        }
+    }
+
+    private void updateQualityAfterSellByDate(Item item) {
+        if (item.sellIn < MIN_SELL_IN) {
+            if (AGED_BRIE.equals(item.name)) {
+                increaseQuality(item);
+            } else if (BACKSTAGE_PASSES.equals(item.name)) {
+                item.quality = 0;
+            } else if (!SULFURAS.equals(item.name) && item.quality > MIN_QUALITY) {
+                item.quality--;
+            }
+        }
+    }
+
+    private void increaseQuality(Item item) {
+        if (isItemQualityBelowMax(item)) {
+            item.quality++;
+        }
+    }
+
     private boolean isRegularItem(Item item) {
-        return !AGED_BRIE.equals(item.name)
-                && !BACKSTAGE_PASSES.equals(item.name);
+        return !AGED_BRIE.equals(item.name) && !BACKSTAGE_PASSES.equals(item.name);
+    }
+
+    private boolean isItemQualityBelowMax(Item item) {
+        return item.quality < MAX_QUALITY;
     }
 }
-
